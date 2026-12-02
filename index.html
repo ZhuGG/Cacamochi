@@ -1,102 +1,56 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fr">
-<head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Cacamochi — Royaume des effluves</title>
-  <link rel="stylesheet" href="assets/css/style.css" />
-</head>
-<body>
-  <div class="app" id="app">
-    <header class="topbar">
-      <div class="brand">
-        <img class="brand-logo" src="img/header/logo_cacamochi.png" alt="Cacamochi" />
-        <img class="brand-title" src="img/header/logo_cacamochi.svg" alt="Cacamochi — Royaume des effluves" />
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#eef1e8" />
+    <meta name="description" content="Un petit compagnon, un grand monde sous vos pieds. Prenez soin de votre Cacamochi et explorez un royaume souterrain en 3D." />
+    <title>Cacamochi · Un petit monde à soi</title>
+    <link rel="icon" type="image/svg+xml" href="./public/favicon.svg" />
+    <link rel="stylesheet" href="./src/style.css" />
+    <script type="importmap">
+      {"imports":{"three":"./vendor/three/build/three.module.min.js","three/addons/":"./vendor/three/examples/jsm/"}}
+    </script>
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Cacamochi, retour au refuge"><span class="brand-mark" aria-hidden="true"><i></i><b>● ●</b></span><span>cacamochi<span class="brand-caption">UN PETIT MONDE À SOI</span></span></a>
+        <nav class="top-nav" aria-label="Navigation principale"><button class="active" data-view="home">Mon refuge</button><button data-view="explore">Explorer <span class="new-dot"></span></button><button data-view="collection">Collection</button></nav>
+        <div class="wallet"><span class="currency"><i data-icon="coin"></i><strong id="coins">120</strong><span class="sr-only">pièces</span></span><span class="currency crystal"><i data-icon="gem"></i><strong id="stars">0</strong><span class="sr-only">étoiles</span></span><button class="avatar" data-view="settings" aria-label="Ouvrir les réglages">B</button></div>
+      </header>
+      <div class="workspace">
+        <aside class="rail" aria-label="Outils du refuge">
+          <div class="rail-top"><button class="rail-button active" data-view="home" aria-label="Mon refuge" data-tip="Mon refuge"><i data-icon="home"></i></button><button class="rail-button" data-view="explore" aria-label="Explorer" data-tip="Explorer"><i data-icon="compass"></i></button><button class="rail-button" data-view="games" aria-label="Mini-jeux" data-tip="Mini-jeux"><i data-icon="game"></i></button><button class="rail-button" data-view="shop" aria-label="Boutique" data-tip="Boutique"><i data-icon="bag"></i></button><button class="rail-button" data-view="journal" aria-label="Journal" data-tip="Journal"><i data-icon="book"></i></button><button class="rail-button mobile-settings" data-view="settings" aria-label="Réglages mobiles"><i data-icon="settings"></i></button></div>
+          <div class="rail-bottom"><button class="rail-button" id="soundButton" aria-label="Activer le son" data-tip="Ambiance sonore"><i data-icon="volume-off"></i></button><button class="rail-button" data-view="settings" aria-label="Réglages" data-tip="Réglages"><i data-icon="settings"></i></button><span class="rail-version">v.04</span></div>
+        </aside>
+        <main>
+          <div class="page-heading"><div><div class="eyebrow"><span class="live-dot"></span> LE ROYAUME DES EFFLUVES</div><h1>La vie est belle,<br class="mobile-break" /> même en dessous<span>.</span></h1><p>Un peu d’attention. Beaucoup de petites aventures.</p></div><div class="day-pill"><i data-icon="sun"></i><span>Jour <strong id="day">1</strong><small id="dayLabel">Une nouvelle aventure</small></span></div></div>
+          <div class="game-layout">
+            <section class="world-card" aria-label="Le refuge 3D de votre compagnon">
+              <div id="world" role="img" aria-label="Refuge souterrain interactif en trois dimensions"></div>
+              <div class="scene-top"><span class="location-pill"><i data-icon="leaf"></i><span id="locationLabel">Le jardin des oubliés</span><span class="location-dot"></span></span><button class="scene-button" id="nightButton" aria-label="Passer en ambiance nocturne" title="Jour / nuit"><i data-icon="moon"></i></button></div>
+              <div class="scene-weather"><i data-icon="sun"></i><span id="weatherLabel">Douce éclaircie</span></div>
+              <div class="speech" id="speech"><span>Ça sent l’aventure par ici !</span><i></i></div>
+              <div class="world-help"><i data-icon="mouse"></i> Fais tourner le monde. Clique pour interagir.</div>
+              <div class="scene-tools"><button class="scene-button" id="resetCamera" aria-label="Recentrer la caméra" title="Recentrer"><i data-icon="focus"></i></button><button class="scene-button" id="photoButton" aria-label="Enregistrer une photo du refuge" title="Prendre une photo"><i data-icon="camera"></i></button><button class="scene-button" id="fullscreenButton" aria-label="Agrandir le refuge" title="Agrandir"><i data-icon="expand"></i></button></div>
+              <div id="gameOverlay" class="game-overlay" hidden></div>
+              <div class="world-loading" id="worldLoading"><span class="loading-pet">● ●</span><span>On prépare ton petit monde…</span></div>
+              <div class="action-dock"><div class="dock-intro"><span>UN PEU D’ATTENTION</span><strong>On fait quoi ?</strong></div><div class="care-actions" id="careActions"></div></div>
+            </section>
+            <aside class="companion-panel">
+              <section class="pet-profile"><div class="profile-heading"><span class="eyebrow">TON COMPAGNON</span><button class="text-icon" id="renameButton" aria-label="Renommer le compagnon"><i data-icon="edit"></i></button></div><div class="pet-name-row"><h2 id="petName">Bouseau</h2><span class="level-badge">Niv. <b id="level">1</b></span></div><p class="pet-title" id="petTitle">Apprenti de la cuvette</p><div class="mood-tag"><span></span><span id="moodLabel">Heureux d’être avec toi</span></div><div class="xp-label"><span>Prochaine évolution <i data-icon="sparkles"></i></span><strong id="xpText">0 / 100 XP</strong></div><div class="progress-track xp-track"><span id="xpBar"></span></div><div id="stats" class="stats"></div><div class="affection"><i data-icon="heart"></i><span>Votre complicité</span><strong id="affectionValue">40 %</strong><div class="affection-dots" id="affectionDots"></div></div></section>
+              <section class="daily-card"><div class="daily-heading"><span class="daily-icon"><i data-icon="flag"></i></span><div><h3>Les petits rituels</h3><span>De belles habitudes, de jolies récompenses.</span></div><span class="daily-count" id="dailyCount">0/4</span></div><div class="ritual-checks" id="ritualChecks"></div><div class="daily-footer"><span><i data-icon="gift"></i> <b>+40</b> pièces · <b>+25</b> XP</span><button id="claimDaily" disabled>À toi de jouer</button></div></section>
+              <button class="explore-callout" data-view="explore"><span class="explore-symbol"><i data-icon="compass"></i></span><span><strong>Et si on prenait l’air ?</strong><small id="exploreHint">Les égouts cachent de beaux trésors.</small></span><i data-icon="sparkles"></i></button>
+            </aside>
+          </div>
+          <section class="below-world"><div class="mission-heading"><span class="mission-leaf"><i data-icon="sprout"></i></span><div><h3>Les envies de Bouseau</h3><p>Des petits défis pour grandir ensemble.</p></div><span class="mission-total" id="missionTotal">0 / 3</span></div><div id="missions" class="mission-cards"></div></section>
+          <footer class="footer"><span><span class="tiny-flower">✳</span> Les grandes amitiés commencent dans les petits recoins.</span><span id="saveStatus"><i data-icon="check"></i> Progression sauvegardée</span></footer>
+        </main>
       </div>
-      <div class="currencies">
-        <span class="chip">🪙 <strong id="coins">0</strong></span>
-        <span class="chip">⭐ <strong id="stars">0</strong></span>
-        <span class="chip">📅 Jour <strong id="day">1</strong></span>
-      </div>
-    </header>
-
-    <main class="layout">
-      <section class="pet-panel card">
-        <div class="pet-scene" id="petScene">
-          <img src="img_background.jpg" alt="Décor" class="scene-bg" />
-          <img id="petImage" src="img_bouseau.png" alt="Cacamochi" class="pet-sprite" />
-          <div class="pet-status" id="petMood">En pleine forme et prêt à explorer le royaume.</div>
-          <div class="fx-layer" id="fxLayer" aria-hidden="true"></div>
-        </div>
-
-        <div class="pet-meta">
-          <h2 id="petName">Bouseau Initié</h2>
-          <p id="petRank">Titre : Apprenti de la cuvette • Niveau 1</p>
-          <div class="xp-row">
-            <span>Progression</span>
-            <div class="meter"><i id="xpBar"></i></div>
-            <span id="xpText">0 / 100 XP</span>
-          </div>
-        </div>
-
-        <div class="stats-grid" id="statsGrid"></div>
-      </section>
-
-      <section class="control-panel">
-        <article class="card daily-card">
-          <div class="section-head">
-            <h3>Boucle du jour</h3>
-            <span class="badge" id="dailyStreak">🔥 Série 0</span>
-          </div>
-          <p class="daily-sub">Réalise <strong id="dailyGoal">4</strong> actions pour sécuriser le bonus.</p>
-          <div class="daily-progress">
-            <div class="meter"><i id="dailyBar"></i></div>
-            <span id="dailyProgress">0 / 4 actions</span>
-          </div>
-          <p class="daily-bonus" id="dailyBonus">Bonus à venir : +0 pièces, +0 XP.</p>
-        </article>
-
-        <article class="card">
-            <h3>Actions quotidiennes</h3>
-          <div class="actions" id="actions"></div>
-        </article>
-
-        <article class="card">
-          <div class="section-head">
-            <h3>Missions des égouts</h3>
-            <span class="mission-status" id="missionStatus">0/3 validées</span>
-            <button id="rerollMission" class="small-btn" type="button">Nouvelle mission</button>
-          </div>
-          <ul class="mission-list" id="missionList"></ul>
-        </article>
-
-        <article class="card">
-            <h3>Épreuves des égouts</h3>
-          <div class="minigames" id="minigames"></div>
-          <div class="arena hidden" id="arena">
-            <div class="arena-head">
-            <h4 id="arenaTitle">Duel olfactif</h4>
-              <span id="arenaTimer">20s</span>
-            </div>
-            <p id="arenaGoal">Attrape tout avant la grande vague.</p>
-            <div class="arena-play" id="arenaPlay"></div>
-            <button id="quitArena" class="small-btn" type="button">Quitter</button>
-          </div>
-        </article>
-
-        <article class="card">
-          <h3>Marché des effluves</h3>
-          <div class="shop" id="shop"></div>
-        </article>
-
-        <article class="card">
-          <h3>Journal d'activité</h3>
-          <ul class="log" id="log"></ul>
-        </article>
-      </section>
-    </main>
-  </div>
-
-  <script src="assets/js/app.js" defer></script>
-</body>
+    </div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <dialog id="modal"><div class="modal-head"><div><div class="eyebrow" id="modalEyebrow">LE ROYAUME T’ATTEND</div><h2 id="modalTitle"></h2></div><button class="scene-button" id="closeModal" aria-label="Fermer"><i data-icon="close"></i></button></div><div id="modalContent"></div></dialog>
+    <script type="module" src="./src/main.js"></script>
+  </body>
 </html>

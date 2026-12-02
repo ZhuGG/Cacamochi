@@ -1,0 +1,19 @@
+{
+  "version": 4,
+  "name": "Bouseau",
+  "level": 7,
+  "xp": 0,
+  "coins": 600,
+  "stars": 4,
+  "hunger": 85,
+  "fun": 90,
+  "hygiene": 85,
+  "energy": 95,
+  "affection": 70,
+  "discipline": 65,
+  "visited": ["garden", "canal", "grotto"],
+  "biome": "garden",
+  "inventory": ["fern", "lantern", "mushrooms"],
+  "equipped": ["fern", "lantern", "mushrooms"],
+  "path": "balanced"
+}

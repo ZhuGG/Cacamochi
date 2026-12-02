@@ -1,0 +1,14 @@
+{
+  "name": "cacamochi-refuge",
+  "version": "4.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1 --port 5186 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1 --port 4186 --strictPort",
+    "test": "node --test tests/game.test.mjs tests/motion.test.mjs"
+  },
+  "dependencies": { "three": "^0.185.1" },
+  "devDependencies": { "vite": "^8.2.2" }
+}
