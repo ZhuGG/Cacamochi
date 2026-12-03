@@ -309,13 +309,14 @@ export class World {
     this.petRoot.visible = !state.expedition;
     this.aura.visible = !state.expedition;
   }
-  react(action) {
+  react(action, symptom = null) {
     if (!this.petRoot || this.state.expedition) return;
-    this.actionQueue.push({ action });
+    this.actionQueue.push({ action, symptom });
     if (!this.activity) this.startActivity();
   }
   canAcceptAction() { return this.actionQueue.length < 5; }
   cancelActivities() {
+    if (this.bowl) this.bowl.position.z = 1.83;
     this.actionQueue = []; this.activity = null;
     if (this.petRoot) { this.petRoot.position.set(.05, .25, .6); this.petRoot.rotation.y = .45; this.resetPose(); this.clearEffects(); }
     if (this.toyBall) { this.toyBall.position.set(2.85, .45, .72); this.toyBall.rotation.set(0, 0, 0); }
@@ -330,7 +331,7 @@ export class World {
   startActivity() {
     const task = this.actionQueue.shift(); if (!task) return;
     const home = new THREE.Vector3(.05, .25, .6);
-    const targets = { feed: [1.32, .25, 1.05], nap: [2.4, .52, -1.6], play: [1.6, .25, .72], train: [.2, .25, 1.4], cuddle: [.05, .25, .6], wash: [-2.95, .3, 1.15], wheel: [-.95, .25, -1.2], boat: [-2.95, .35, 1.15], plant: [2.65, .25, 2.25], crystal: [1.75, .25, 2.05], wander: [Math.sin(this.time) * .55 + 1, .25, -.3] };
+    const targets = { refuseBowl: [1.32, .25, 1.05], inspectPaws: [.05, .25, .6], feed: [1.32, .25, 1.05], nap: [2.4, .52, -1.6], play: [1.6, .25, .72], train: [.2, .25, 1.4], cuddle: [.05, .25, .6], wash: [-2.95, .3, 1.15], wheel: [-.95, .25, -1.2], boat: [-2.95, .35, 1.15], plant: [2.65, .25, 2.25], crystal: [1.75, .25, 2.05], wander: [Math.sin(this.time) * .55 + 1, .25, -.3] };
     let target = new THREE.Vector3(...(targets[task.action] || targets.cuddle));
     if (task.object && ['plant', 'crystal'].includes(task.action)) {
       const objectPos = task.object.getWorldPosition(new THREE.Vector3());
@@ -354,12 +355,20 @@ export class World {
   }
   beginEffects(action) {
     this.clearEffects();
+    if (action === 'refuseBowl' || action === 'inspectPaws') return;
     if (action === 'nap') {
       if (!this.sleepMaterial) {
         const c = document.createElement('canvas'); c.width = c.height = 128; const ctx = c.getContext('2d'); ctx.font = 'bold 100px Trebuchet MS'; ctx.fillStyle = '#e2e8cd'; ctx.textAlign = 'center'; ctx.fillText('z', 64, 100);
         this.sleepMaterial = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false });
       }
       for (let i = 0; i < 3; i++) { const sprite = new THREE.Sprite(this.sleepMaterial); sprite.position.set(.4 + i * .15, 1.2 + i * .4, 0); sprite.scale.setScalar(.3 + i * .07); sprite.userData.startY = sprite.position.y; this.effectGroup.add(sprite); }
+      return;
+    }
+    if (this.activity?.symptom === 'nausea') {
+      for (let i = 0; i < 9; i++) {
+        const drop = this.ball(.04 + i % 3 * .012, 0xb5c575, [0, .6, .65], this.effectGroup);
+        drop.castShadow = false;
+      }
       return;
     }
     const color = ['wash', 'plant'].includes(action) ? 0xc9f0e5 : action === 'cuddle' ? 0xd5a18e : action === 'feed' ? 0xdec180 : 0xe0e5ae;
@@ -421,10 +430,27 @@ export class World {
     const p = Math.min(1, elapsed / job.duration), pulse = moving ? Math.sin(elapsed * 7) : 0;
     this.effectGroup.position.copy(this.petRoot.position);
     this.effectGroup.children.forEach((b, i) => {
+      if (job.symptom === 'nausea') {
+        const flight = (p - .38) * 2.8 - i * .045;
+        b.visible = flight > 0 && flight < 1;
+        b.position.set(.22 + i * .014, .56 + flight * .22 - flight ** 2 * .7, .66 + flight * .58);
+        return;
+      }
       b.position.y = job.action === 'plant' ? 1.1 - (elapsed * 1.3 + i * .1) % 1 : b.userData.startY + (moving ? (elapsed * .45 + i * .03) % 1 : .2);
       if (job.action === 'cuddle' && b.isMesh) b.quaternion.copy(this.camera.quaternion);
     });
-    if (job.action === 'feed') {
+    if (job.action === 'refuseBowl') {
+      this.petRoot.rotation.y = .35;
+      this.arms.forEach(arm => { arm.rotation.x = -1.3; });
+      const push = Math.sin(Math.PI * p);
+      this.bowl.position.z = 1.83 + push * .34;
+      this.pet.rotation.z = moving ? Math.sin(p * Math.PI * 4) * .09 : 0;
+    } else if (job.action === 'inspectPaws') {
+      const lookAtWater = THREE.MathUtils.smoothstep(p, .35, .7);
+      this.petRoot.rotation.y = .45 - lookAtWater * 1.8;
+      this.pet.rotation.x = .22 * (1 - lookAtWater);
+      this.arms.forEach(arm => { arm.rotation.x = -1.2 + lookAtWater * .8; });
+    } else if (job.action === 'feed') {
       this.pet.rotation.x = .18 + pulse * .045; this.pet.scale.y = 1 - Math.abs(pulse) * .05;
       this.foodPellets.forEach((pellet, i) => pellet.visible = i >= Math.floor(p * this.foodPellets.length));
       this.arms.forEach((arm, i) => { arm.rotation.x = -.9; arm.rotation.z = (i ? -1 : 1) * .3; });
@@ -476,20 +502,23 @@ export class World {
     const hits = this.ray.intersectObjects(targets.filter(visible), true).filter(h => visible(h.object));
     if (!hits.length) return;
     let o = hits[0].object; while (o && !o.userData.interaction) o = o.parent;
-    if (o?.userData.interaction === 'fly') { const idx = this.flies.indexOf(o); if (idx >= 0) { this.flies.splice(idx, 1); this.disposeGroup(o); this.onInteract('fly'); } }
+    if (o?.userData.interaction === 'fly') { const idx = this.flies.indexOf(o); if (idx >= 0) { this.flies.splice(idx, 1); this.disposeGroup(o); this.onInteract('fly', o); } }
     else if (o) this.onInteract(o.userData.interaction, o);
   }
   disposeGroup(group) { group.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); group.removeFromParent(); }
-  startFlies() { this.cancelActivities(); this.flyGame = true; this.nextFly = 0; this.controls.enabled = false; this.resetCamera(); }
+  startFlies() { this.cancelActivities(); this.flyGame = true; this.flyCount = 0; this.nextFly = 0; this.controls.enabled = false; this.resetCamera(); }
   endFlies() { this.flyGame = false; this.flies.forEach(f => this.disposeGroup(f)); this.flies = []; this.controls.enabled = true; }
   showMemory(visible) { if (visible) this.cancelActivities(); this.memoryGarden.visible = visible; this.memoryCaps.forEach(m => { if (m) m.userData.lit = false; }); }
   flashMemory(index, lit) { const m = this.memoryCaps[index]; if (m) m.userData.lit = lit; }
   spawnFly() {
     if (this.flies.length >= 7) return;
-    const g = this.group([0, 0, 0]); g.userData = { interaction: 'fly', born: this.time, phase: Math.random() * Math.PI * 2, radius: .8 + Math.random() * 2 };
-    this.ball(.12, this.mat(0xf6e89a, { emissive: 0xffd56b, emissiveIntensity: 1.5 }), [0, 0, 0], g, [1, 1, 1.3]);
+    const golden = ++this.flyCount % 4 === 0;
+    const g = this.group([0, 0, 0]); g.userData = { interaction: 'fly', golden, born: this.time, phase: Math.random() * Math.PI * 2, radius: .8 + Math.random() * 2 };
+    const glow = golden ? 0xffb52c : 0x82e0aa;
+    if (golden) this.mesh(new THREE.TorusGeometry(.24, .025, 6, 24), this.mat(glow, { emissive: glow }), [0, 0, 0], g, false);
+    this.ball(golden ? .16 : .12, this.mat(glow, { emissive: glow, emissiveIntensity: 1.5 }), [0, 0, 0], g, [1, 1, 1.3]);
     for (let side of [-1, 1]) { const wing = this.ball(.16, this.mat(0xf3f4df, { transparent: true, opacity: .75 }), [side * .14, .04, 0], g, [1, .13, .6]); wing.rotation.z = side * .3; }
-    this.ball(.31, new THREE.MeshBasicMaterial({ visible: false }), [0, 0, 0], g);
+    this.ball(.34, this.mat(0xffffff, { visible: false }), [0, 0, 0], g);
     this.flies.push(g);
   }
   resetCamera() { this.controls.reset(); }
@@ -517,6 +546,10 @@ export class World {
       this.pet.scale.set(1 + Math.sin(t * 2) * .018, 1 - Math.sin(t * 2) * .015, 1 + Math.sin(t * 2) * .018);
       if (!this.activity) this.petRoot.rotation.y = .45 + Math.sin(t * .65) * .09;
       const blink = Math.sin(t * .8) > .998 ? .1 : 1.28; this.eyes.forEach(e => { e.scale.y = blink; });
+    }
+    if (!this.activity) {
+      this.pet.rotation.x = this.state.condition === 'blues' ? .16 : 0;
+      this.pet.rotation.z = this.state.condition === 'tummy' ? -.09 : 0;
     }
     this.animateActivity(t, dt, moving);
     this.aura.position.set(this.petRoot.position.x, .225, this.petRoot.position.z);

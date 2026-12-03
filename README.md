@@ -34,9 +34,10 @@ Le dossier `dist/` contient le jeu compilé. Il peut être hébergé sur un serv
 - **Exploration** : trois lieux débloqués aux niveaux 1, 3 et 6, avec des balades de 30, 60 et 90 secondes. Le personnage est absent pendant sa balade. Au retour, récompenses et nouveau décor ; chaque première visite rapporte un souvenir et une étoile. Les décors déjà visités peuvent être réinstallés.
 - **Trois environnements construits séparément** : jardin en briques avec végétation, bassin et pont en bois ; canaux avec aqueduc à trois arches, quais carrelés, roue à eau animée et barque flottante ; grotte avec falaises facettées, stalactites, champignons géants, bassins et cristaux lumineux. Les affaires personnelles suivent le compagnon.
 - **Boutique** : consommables de soin et trois décorations réellement installées dans la scène. Les décorations possédées peuvent être rangées ou réinstallées gratuitement.
-- **Chasse aux lucioles** : cliquer ou toucher les lumières 3D en 20 secondes. 4 pièces et 3 XP par prise.
-- **Mémoire des champignons** : observer, puis reproduire la séquence avec la souris, le tactile ou les touches 1–4. 9 pièces et 7 XP par séquence, maximum 8 tours et 90 secondes.
-- **Réglages** : ambiance sonore synthétisée après interaction, jour/nuit, mode économie (30 fps, résolution et ombres réduites), export/import JSON et nouveau départ avec confirmation.
+- **Carnet d’aventures** — trois chapitres relient les soins, les décorations, les croquis et la musique. Les découvertes déjà faites comptent. Trois envies quotidiennes se renouvellent à minuit, heure locale.
+- **Chasse aux lucioles** : cliquer ou toucher les lumières 3D en 20 secondes. Une luciole verte vaut 1 point, une dorée 3. Chaque troisième prise d’une série ajoute 2 points si les prises sont espacées de moins de 2 secondes. Chaque point rapporte 4 pièces et 3 XP.
+- **Mémoire des champignons** : observer, puis reproduire la séquence avec la souris, le tactile ou les touches 1–4. Le tempo accélère à chaque manche. Une réécoute et une seconde chance sont disponibles par partie. Chaque séquence rapporte 9 pièces et 7 XP, maximum 8 tours et 90 secondes.
+- **Réglages** : valse originale après activation du son, jour/nuit, mode économie (30 fps, résolution et ombres réduites), export/import JSON et nouveau départ avec confirmation.
 
 ## Sauvegarde
 

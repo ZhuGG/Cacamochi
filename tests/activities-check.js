@@ -21,6 +21,8 @@ async (page) => {
   await page.waitForFunction(() => document.querySelector('.memory-pad') && !document.querySelector('.memory-pad').disabled);
   const nextFirst = await page.evaluate(() => window.observedPads.slice(-3)[0]);
   await page.locator(`[data-pad="${(nextFirst + 1) % 4}"]`).click();
+  await page.waitForFunction(() => document.querySelector('.memory-pad') && !document.querySelector('.memory-pad').disabled);
+  await page.locator(`[data-pad="${(nextFirst + 1) % 4}"]`).click();
   await page.locator('#gameOverlay').waitFor({ state: 'hidden' });
   check((await page.locator('#toast').innerText()).includes('+9 pièces'), 'Récompense du jeu mémoire');
   await page.evaluate(() => window.padObserver.disconnect());

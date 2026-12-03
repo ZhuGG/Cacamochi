@@ -1,3 +1,7 @@
+import { CONDITIONS, newCondition } from './health.js';
+import { QUESTS, CHAPTERS, LEGACY_BOARD, chapterProgress, dailyBoard } from './quests.js';
+import { WISHES } from './wishes.js';
+
 export const SAVE_KEY = 'cacamochi.refuge.v4';
 export const LEGACY_KEY = 'cacamochi.v3.save';
 export const clamp = (n, min = 0, max = 100) => Math.min(max, Math.max(min, n));
@@ -33,20 +37,21 @@ export const SHOP = [
   { id: 'tonic', name: 'Rosée de minuit', price: 45, type: 'care', icon: 'bolt', description: '+40 énergie. Pour les grandes journées.', effects: { energy: 40 } },
   { id: 'soap', name: 'Savon de rivière', price: 30, type: 'care', icon: 'bubbles', description: '+40 propreté, +8 complicité. Ça mousse !', effects: { hygiene: 40, affection: 8 } },
 ];
-export const MISSIONS = [
-  { id: 'feed', name: 'Le bonheur est dans le bol', description: 'Servir 3 repas', goal: 3, reward: 25 },
-  { id: 'wash', name: 'Une beauté des égouts', description: 'Prendre 2 bains', goal: 2, reward: 20 },
-  { id: 'explore', name: 'Le goût de l’aventure', description: 'Terminer 1 exploration', goal: 1, reward: 35 },
-];
 const today = now => new Date(now).toLocaleDateString('en-CA');
 export function initialState(now = Date.now()) {
-  return { version: 4, name: '', level: 1, xp: 0, coins: 120, stars: 0, hunger: 72, fun: 80, hygiene: 65, energy: 84, affection: 40, discipline: 35, createdAt: now, lastSavedAt: now, dailyDate: today(now), dailyActions: [], dailyClaimed: false, missionProgress: { feed: 0, wash: 0, explore: 0 }, missionClaimed: [], inventory: [], equipped: [], souvenirs: [], visited: ['garden'], biome: 'garden', expedition: null, totalActions: 0, gamesPlayed: 0, records: { flies: 0, memory: 0 }, path: '', traits: [], log: [{ text: 'Un petit Bouseau pose ses valises au jardin des oubliés.', time: now, type: 'sprout' }], settings: { sound: false, night: false, low: false } };
+  return { board: [...LEGACY_BOARD], chapters: [], sketches: [], condition: null, healthRestUntil: 0, version: 4, name: '', level: 1, xp: 0, coins: 120, stars: 0, hunger: 72, fun: 80, hygiene: 65, energy: 84, affection: 40, discipline: 35, createdAt: now, lastSavedAt: now, dailyDate: today(now), dailyActions: [], dailyClaimed: false, missionProgress: { feed: 0, wash: 0, explore: 0 }, missionClaimed: [], inventory: [], equipped: [], souvenirs: [], visited: ['garden'], biome: 'garden', expedition: null, totalActions: 0, gamesPlayed: 0, records: { flies: 0, memory: 0 }, path: '', traits: [], log: [{ text: 'Un petit Bouseau pose ses valises au jardin des oubliés.', time: now, type: 'sprout' }], settings: { musicVolume: 45, effectsVolume: 70, sound: false, night: false, low: false } };
 }
 const finite = (n, fallback, min = 0, max = 1e9) => typeof n === 'number' && Number.isFinite(n) ? clamp(n, min, max) : fallback;
 const strings = (value, allowed) => Array.isArray(value) ? [...new Set(value.filter(x => typeof x === 'string' && (!allowed || allowed.includes(x))))].slice(0, 100) : [];
 export function normalizeState(raw, now = Date.now()) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Sauvegarde invalide.');
   const s = initialState(now);
+  s.sketches = strings(raw.sketches, Object.keys(WISHES));
+  for (const key of ['musicVolume', 'effectsVolume']) {
+    s.settings[key] = finite(raw.settings?.[key], s.settings[key], 0, 100);
+  }
+  s.condition = Object.hasOwn(CONDITIONS, raw.condition) ? raw.condition : null;
+  s.healthRestUntil = finite(raw.healthRestUntil, 0, 0, now + 30 * 60000);
   for (const key of STAT_KEYS) s[key] = finite(raw[key], s[key], 0, 100);
   s.name = typeof raw.name === 'string' ? raw.name.trim().slice(0, 24) : '';
   for (const key of ['level', 'xp', 'coins', 'stars', 'totalActions', 'gamesPlayed']) s[key] = Math.floor(finite(raw[key], s[key], key === 'level' ? 1 : 0, key === 'level' ? 100 : 1e7));
@@ -55,8 +60,14 @@ export function normalizeState(raw, now = Date.now()) {
   s.dailyDate = typeof raw.dailyDate === 'string' ? raw.dailyDate.slice(0, 20) : today(now);
   s.dailyActions = strings(raw.dailyActions, ACTIONS.map(a => a.id));
   s.dailyClaimed = raw.dailyClaimed === true;
-  for (const m of MISSIONS) s.missionProgress[m.id] = finite(raw.missionProgress?.[m.id], 0, 0, m.goal);
-  s.missionClaimed = strings(raw.missionClaimed, MISSIONS.map(m => m.id));
+  const board = strings(raw.board, Object.keys(QUESTS));
+  if (board.length === 3) s.board = board;
+  s.missionProgress = Object.fromEntries(s.board.map(id => [id, finite(raw.missionProgress?.[id], 0, 0, QUESTS[id].goal)]));
+  s.missionClaimed = strings(raw.missionClaimed, s.board);
+  for (const chapter of CHAPTERS) {
+    if (!Array.isArray(raw.chapters) || !raw.chapters.includes(chapter.id)) break;
+    s.chapters.push(chapter.id);
+  }
   s.inventory = strings(raw.inventory, SHOP.filter(i => i.type === 'decor').map(i => i.id));
   s.equipped = strings(raw.equipped, s.inventory);
   s.souvenirs = strings(raw.souvenirs, LOCATIONS.map(l => l.souvenir));
@@ -103,14 +114,22 @@ export class Game {
   }
   advance(now = Date.now()) {
     const mins = clamp((now - this.s.lastSavedAt) / 60000, 0, 480);
-    const rates = { hunger: this.s.traits.includes('gourmand') ? 1.4 : 1.1, fun: .65, hygiene: .55, energy: this.s.traits.includes('stoic') ? .45 : .65, affection: .1, discipline: .05 };
-    for (const key of STAT_KEYS) this.s[key] = Math.max(15, this.s[key] - rates[key] * mins);
+    const hourlyLoss = { hunger: this.s.traits.includes('gourmand') ? 5 : 4.5, fun: 3, hygiene: 2.5, energy: this.s.traits.includes('stoic') ? 2 : 3, affection: .5, discipline: .25 };
+    for (const key of STAT_KEYS) this.s[key] = Math.max(15, this.s[key] - hourlyLoss[key] * mins / 60);
     if (this.s.dailyDate !== today(now)) {
       this.s.dailyDate = today(now); this.s.dailyActions = []; this.s.dailyClaimed = false;
-      this.s.missionProgress = { feed: 0, wash: 0, explore: 0 }; this.s.missionClaimed = [];
+      this.s.board = dailyBoard(now); this.s.missionProgress = {}; this.s.missionClaimed = [];
     }
     this.s.lastSavedAt = now;
     this.bounds();
+    this.applyCondition(newCondition(this.s, null, now));
+  }
+  applyCondition(id) {
+    if (!id) return;
+    const condition = CONDITIONS[id];
+    this.s.condition = id;
+    this.s[condition.stat] = Math.max(15, this.s[condition.stat] - condition.loss);
+    this.log(condition.event, 'heart');
   }
   care(id, now = Date.now()) {
     const a = ACTIONS.find(a => a.id === id);
@@ -119,27 +138,75 @@ export class Game {
     if (now < (this.cooldowns[id] || 0)) return { ok: false, message: 'Un petit instant, il en profite encore !' };
     if (['play', 'train'].includes(id) && this.s.energy < 15) return { ok: false, message: 'Un peu de repos avant de se dépenser.' };
     this.advance(now);
+    const episode = this.s.condition;
+    // Keep the meal trigger tied to how full or dirty the pet was before eating.
+    const mealEpisode = newCondition(this.s, id, now);
+    if (mealEpisode && (this.mealWarning?.id !== mealEpisode || now >= this.mealWarning.until)) {
+      this.mealWarning = { id: mealEpisode, until: now + 20000, issued: now };
+      return { ok: false, warning: mealEpisode, message: 'Tu peux choisir un autre soin ou proposer le repas une seconde fois.' };
+    }
+    if (mealEpisode && now - this.mealWarning.issued < 600) {
+      return { ok: false, message: 'Laisse-lui le temps de te répondre.' };
+    }
+    this.mealWarning = null;
     for (const [k, v] of Object.entries(a.effects)) this.s[k] += id === 'feed' && k === 'hunger' && this.s.traits.includes('gourmand') ? v * 1.25 : v;
     const xp = this.s.traits.includes('showman') && ['play', 'cuddle'].includes(id) ? Math.round(a.xp * 1.2) : a.xp;
     this.addXp(xp); this.s.coins += 3; this.s.totalActions++;
-    if (!this.s.dailyActions.includes(id)) this.s.dailyActions.push(id);
-    if (id in this.s.missionProgress) this.s.missionProgress[id]++;
+    if (!this.s.dailyActions.includes(id)) {
+      this.s.dailyActions.push(id);
+      this.recordQuest('different');
+    }
+    this.recordQuest(id);
     this.cooldowns[id] = now + 2400;
     this.bounds(); this.unlockTraits();
     this.log(`${a.name} : ${a.speech}`, a.icon);
+    if (episode && CONDITIONS[episode].care === id) {
+      this.s.condition = null;
+      this.s.healthRestUntil = now + 30 * 60000;
+      this.log(`${CONDITIONS[episode].name} terminé. Le soin lui a fait du bien.`, 'heart');
+      return { ok: true, message: `Il se sent mieux ! +${xp} XP · +3 pièces`, speech: 'Ça va mieux. Merci d’être là !' };
+    }
+    if (mealEpisode) {
+      const condition = CONDITIONS[mealEpisode];
+      this.applyCondition(mealEpisode);
+      return { ok: true, message: condition.event, speech: condition.request, symptom: mealEpisode };
+    }
     return { ok: true, message: `+${xp} XP · +3 pièces`, speech: a.speech };
   }
   claimDaily() {
     this.advance();
     if (this.s.dailyClaimed || this.s.dailyActions.length < 4) return { ok: false, message: 'Fais quatre soins différents pour recevoir ton cadeau.' };
-    this.s.dailyClaimed = true; this.s.coins += 40; this.addXp(25);
+    this.s.dailyClaimed = true; this.recordQuest('ritual'); this.s.coins += 40; this.addXp(25);
     this.log('Les petits rituels du jour sont terminés. +40 pièces, +25 XP.', 'gift');
     return { ok: true, message: 'Bravo ! +40 pièces et +25 XP.' };
   }
+  finishWish(action) {
+    const place = this.s.biome;
+    const wish = WISHES[place];
+    if (this.s.expedition || wish.action !== action || this.s.sketches.includes(place)) return null;
+    this.s.sketches.push(place);
+    this.log(`Croquis ajouté au carnet · ${wish.sketch}.`, 'book');
+    return wish.sketch;
+  }
+  recordQuest(id, amount = 1) {
+    if (this.s.board.includes(id)) this.s.missionProgress[id] = Math.min(QUESTS[id].goal, (this.s.missionProgress[id] || 0) + amount);
+  }
+  claimChapter(id) {
+    const chapter = CHAPTERS[this.s.chapters.length];
+    if (!chapter || chapter.id !== id || chapterProgress(chapter, this.s).some(g => g.value < g.target)) {
+      return { ok: false, message: 'Ce chapitre est encore en cours ou déjà récompensé.' };
+    }
+    this.s.chapters.push(id);
+    this.s.coins += chapter.coins;
+    this.s.stars += chapter.stars;
+    this.addXp(chapter.xp);
+    this.log('Chapitre terminé · ' + chapter.title, 'book');
+    return { ok: true, message: `Chapitre terminé ! +${chapter.coins} pièces · +${chapter.xp} XP · +${chapter.stars} ★` };
+  }
   claimMission(id) {
     this.advance();
-    const m = MISSIONS.find(m => m.id === id);
-    if (!m || this.s.missionClaimed.includes(id) || this.s.missionProgress[id] < m.goal) return { ok: false, message: 'Cette envie n’est pas encore accomplie.' };
+    const m = QUESTS[id];
+    if (!this.s.board.includes(id) || this.s.missionClaimed.includes(id) || (this.s.missionProgress[id] || 0) < m.goal) return { ok: false, message: 'Cette envie n’est pas encore accomplie.' };
     this.s.missionClaimed.push(id); this.s.coins += m.reward; this.addXp(12);
     this.log(`Envie accomplie : ${m.name}. +${m.reward} pièces.`, 'flag');
     return { ok: true, message: `Envie accomplie ! +${m.reward} pièces et +12 XP.` };
@@ -171,8 +238,9 @@ export class Game {
   }
   finishExpedition(now = Date.now()) {
     if (!this.s.expedition || now < this.s.expedition.endsAt) return { ok: false, message: 'L’exploration continue…' };
+    this.advance(now);
     const l = LOCATIONS.find(l => l.id === this.s.expedition.id);
-    this.s.expedition = null; this.s.coins += l.coins; this.addXp(l.xp); this.s.fun += 12; this.s.missionProgress.explore++;
+    this.s.expedition = null; this.s.coins += l.coins; this.addXp(l.xp); this.s.fun += 12; this.recordQuest('explore');
     const first = !this.s.souvenirs.includes(l.souvenir);
     if (first) { this.s.souvenirs.push(l.souvenir); this.s.stars++; }
     if (!this.s.visited.includes(l.id)) this.s.visited.push(l.id);
@@ -182,7 +250,9 @@ export class Game {
   }
   rewardGame(id, score) {
     if (!['flies', 'memory'].includes(id)) return { ok: false, message: 'Épreuve inconnue.' };
-    score = Math.floor(clamp(Number(score) || 0, 0, id === 'flies' ? 40 : 20));
+    this.advance();
+    score = Math.floor(clamp(Number(score) || 0, 0, id === 'flies' ? 120 : 8));
+    this.recordQuest(id, score);
     const coins = score * (id === 'flies' ? 4 : 9), xp = score * (id === 'flies' ? 3 : 7);
     this.s.coins += coins; this.addXp(xp); this.s.fun += Math.min(20, score * 2); this.s.energy -= 5; this.s.gamesPlayed++;
     this.s.records[id] = Math.max(this.s.records[id], score); this.bounds(); this.unlockTraits();
